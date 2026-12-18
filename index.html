@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MicroK8s HA Cluster — Lab Notebook</title>
+<style>
+  :root{
+    --paper:#fffdf4; --ink:#263b65; --blue:#8bb8df; --line:#d8e6f4;
+    --red:#d56b6b; --yellow:#fff0a8; --green:#dff2df; --shadow:#d6d0bd;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:28px 14px; color:var(--ink);
+    background:#e9e6dc;
+    font-family:"Segoe Print","Comic Sans MS","Bradley Hand",cursive;
+    background-image:radial-gradient(#c9c5b8 0.7px,transparent .7px);
+    background-size:12px 12px;
+  }
+  .notebook{
+    position:relative; max-width:1100px; margin:auto; padding:34px 38px 50px 92px;
+    background:var(--paper); border-radius:8px 18px 18px 8px;
+    box-shadow:9px 10px 0 var(--shadow),0 12px 35px #0002;
+    background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,var(--line) 32px);
+    min-height:100vh;
+  }
+  .notebook:before{
+    content:""; position:absolute; left:68px; top:0; bottom:0; width:2px;
+    background:#e8a2a2; opacity:.85;
+  }
+  .spiral{
+    position:absolute; left:17px; top:20px; bottom:20px; width:38px;
+    display:flex; flex-direction:column; justify-content:space-around; align-items:center;
+  }
+  .spiral span{
+    width:27px;height:18px;border:3px solid #777;border-right-color:transparent;
+    border-radius:50%; transform:rotate(-8deg); background:#e9e6dc;
+    box-shadow:2px 2px 0 #bbb;
+  }
+  header{padding:8px 0 18px; border-bottom:2px dashed #9eb5cc; margin-bottom:24px}
+  .eyebrow{font-size:13px; letter-spacing:2px; text-transform:uppercase;color:#7488a5}
+  h1{font-size:clamp(28px,5vw,43px);line-height:1.15;margin:8px 0;color:#203c70;transform:rotate(-.5deg)}
+  .subtitle{font-size:16px;color:#607596}
+  .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .pill{border:1px solid #9bb8d4;border-radius:20px;padding:4px 12px;font-size:12px;background:#f4f8fc}
+  h2{font-size:25px;margin:30px 0 14px;color:#244b80;border-bottom:2px dotted #8fb3d7;padding-bottom:5px}
+  h3{font-size:19px;margin:18px 0 8px;color:#315b8d}
+  p,li{font-size:15px;line-height:1.75}
+  .columns{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+  .card{background:#ffffffa8;border:1px solid #c7d8e8;border-radius:10px;padding:13px 16px;box-shadow:2px 3px 0 #dce6ed}
+  .step{display:flex;gap:12px;margin:12px 0;align-items:flex-start}
+  .num{flex:0 0 29px;height:29px;border-radius:50%;background:#dcecff;border:1px solid #82a9d1;text-align:center;line-height:27px;font-weight:bold}
+  .important{background:var(--yellow);border-left:5px solid #e4bd46;padding:10px 14px;margin:13px 0;border-radius:4px;transform:rotate(-.2deg)}
+  .good{background:var(--green);border-left:5px solid #7bb77b;padding:10px 14px;margin:13px 0;border-radius:4px}
+  .warning{background:#ffe5e1;border-left:5px solid var(--red);padding:10px 14px;margin:13px 0;border-radius:4px}
+  pre{
+    white-space:pre-wrap;overflow-wrap:anywhere;background:#20283a;color:#e8f0ff;
+    padding:13px 15px;border-radius:8px;font:13px/1.65 "Consolas","Courier New",monospace;
+    border:2px solid #596a87;box-shadow:3px 4px 0 #cbd5e2;margin:9px 0 14px;
+  }
+  code{font-family:Consolas,monospace}
+  .tag{display:inline-block;font-size:11px;background:#e8efff;border:1px solid #b6c8e6;padding:2px 8px;border-radius:12px;margin:2px}
+  table{border-collapse:collapse;width:100%;font-size:13px;background:#ffffffb8;margin:10px 0}
+  th,td{border:1px solid #aebfd2;padding:8px;text-align:left;vertical-align:top}
+  th{background:#e4eef9}
+  .page-note{text-align:right;font-size:12px;color:#8291a4;margin-top:26px}
+  .checklist li{list-style:"☐  ";padding-left:4px}
+  footer{margin-top:38px;padding-top:15px;border-top:2px dashed #9eb5cc;text-align:center;color:#7184a0;font-size:13px}
+  @media(max-width:720px){
+    .notebook{padding:25px 17px 35px 65px}
+    .notebook:before{left:49px}.spiral{left:7px;width:30px}
+    .columns{grid-template-columns:1fr}
+  }
+  @media print{
+    body{background:white;padding:0}.notebook{box-shadow:none;max-width:none;border-radius:0}
+    .card,pre{break-inside:avoid}h2,h3{break-after:avoid}
+  }
+</style>
+</head>
+<body>
+<main class="notebook">
+  <div class="spiral" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+  </div>
+
+  <header>
+    <div class="eyebrow">Computer Networks • Practical Lab Notes</div>
+    <h1>MicroK8s HA Cluster</h1>
+    <div class="subtitle">Setup, application deployment, Ingress & failover testing</div>
+    <div class="meta">
+      <span class="pill">Ubuntu 24.04</span><span class="pill">MicroK8s 1.36/stable</span>
+      <span class="pill">3 Masters + 2 Workers</span><span class="pill">SOP Notebook</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>1. Aim & Lab Overview</h2>
+    <div class="columns">
+      <div class="card">
+        <h3>✎ Aim</h3>
+        <p>Build a five-node highly available MicroK8s cluster, deploy an application, publish it through Ingress and test what happens when nodes fail.</p>
+      </div>
+      <div class="card">
+        <h3>✎ Scope</h3>
+        <p>This notebook follows the supplied lab SOP. It is not a production-hardening guide. TLS certificates, shared storage, a load balancer and RBAC are outside the work described.</p>
+      </div>
+    </div>
+    <h3>Node details</h3>
+    <table>
+      <tr><th>Hostname</th><th>IP address</th><th>Role</th><th>Login user</th></tr>
+      <tr><td>micro-master1</td><td>172.40.20.170</td><td>Control plane</td><td>masteruser1</td></tr>
+      <tr><td>micro-master2</td><td>172.40.20.172</td><td>Control plane</td><td>masteruser2</td></tr>
+      <tr><td>micro-master3</td><td>172.40.20.173</td><td>Control plane</td><td>masteruser3</td></tr>
+      <tr><td>micro-worker1</td><td>172.40.20.174</td><td>Worker</td><td>workeruser1</td></tr>
+      <tr><td>micro-worker2</td><td>172.40.20.175</td><td>Worker</td><td>workeruser2</td></tr>
+    </table>
+    <div class="important"><b>Important!</b> Every machine needs a static IP, unique hostname, connectivity to the other nodes, sudo access and internet access. Suggested minimum per node: 4 CPUs, 8 GB RAM and 30 GB free disk. Keep clocks synchronized; check with <code>timedatectl</code>.</div>
+    <h3>Ports used (when a firewall is active)</h3>
+    <table>
+      <tr><th>Port</th><th>Purpose</th></tr>
+      <tr><td>16443/tcp</td><td>Kubernetes API server</td></tr><tr><td>25000/tcp</td><td>Cluster agent / joining</td></tr>
+      <tr><td>19001/tcp</td><td>Dqlite cluster datastore</td></tr><tr><td>10250, 10257, 10259/tcp</td><td>Kubelet, controller manager and scheduler</td></tr>
+      <tr><td>4789/udp</td><td>Calico VXLAN pod network</td></tr><tr><td>80, 443/tcp</td><td>Ingress traffic</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>2. Prepare all five nodes</h2>
+    <p><span class="tag">Run on every node • masters and workers</span></p>
+    <div class="step"><span class="num">1</span><div><b>Add host entries</b><p>Open the hosts file and add the five machine names with their IP addresses.</p></div></div>
+    <pre>sudo nano /etc/hosts
+
+172.40.20.170 micro-master1
+172.40.20.172 micro-master2
+172.40.20.173 micro-master3
+172.40.20.174 micro-worker1
+172.40.20.175 micro-worker2</pre>
+
+    <div class="step"><span class="num">2</span><div><b>Update Ubuntu and install snapd</b></div></div>
+    <pre>sudo apt update
+sudo apt upgrade
+sudo apt install snapd -y
+
+snap version
+systemctl status snapd.socket</pre>
+
+    <div class="step"><span class="num">3</span><div><b>Install MicroK8s</b><p>Use the same channel on all five nodes so that versions match.</p></div></div>
+    <pre>sudo snap install microk8s --classic --channel=1.36/stable</pre>
+
+    <div class="step"><span class="num">4</span><div><b>Add the logged-in user to the MicroK8s group</b></div></div>
+    <pre>sudo usermod -aG microk8s $USER
+mkdir -p ~/.kube
+sudo chown -R $USER ~/.kube
+chmod 0700 ~/.kube
+newgrp microk8s</pre>
+    <div class="important"><b>Remember:</b> Type <code>$USER</code> exactly as shown. It represents the currently logged-in user.</div>
+
+    <div class="step"><span class="num">5</span><div><b>Start and check MicroK8s</b></div></div>
+    <pre>sudo microk8s start
+sudo microk8s status --wait-ready
+sudo microk8s inspect</pre>
+
+    <div class="step"><span class="num">6</span><div><b>Install Helm, kubectl and Docker</b></div></div>
+    <pre>sudo snap install helm --classic
+sudo snap install kubectl --classic
+sudo apt install docker.io -y</pre>
+    <div class="good"><b>Check point:</b> MicroK8s should report ready, and the <code>snapd.socket</code> service should be active.</div>
+  </section>
+
+  <section>
+    <h2>3. Enable MicroK8s add-ons</h2>
+    <p><span class="tag">Run on micro-master1</span></p>
+    <p>Enable each add-on with a separate command.</p>
+    <pre>sudo microk8s enable dns
+sudo microk8s enable ingress
+sudo microk8s enable registry
+sudo microk8s enable hostpath-storage
+sudo microk8s status</pre>
+    <div class="important"><b>Note:</b> The SOP says enabling several add-ons in one command is being deprecated. The Ingress add-on installs the Traefik controller.</div>
+  </section>
+
+  <section>
+    <h2>4. Build the five-node cluster</h2>
+    <h3>4.1 Join the other two masters</h3>
+    <div class="step"><span class="num">1</span><div>On <b>micro-master1</b>, generate a join command:</div></div>
+    <pre>microk8s add-node</pre>
+    <div class="step"><span class="num">2</span><div>On <b>micro-master2</b>, use the join line without <code>--worker</code>. Replace the placeholder with the fresh token printed by the command.</div></div>
+    <pre>sudo microk8s join 172.40.20.170:25000/&lt;token&gt;</pre>
+    <div class="step"><span class="num">3</span><div>Generate another fresh join command on micro-master1 and use it to join micro-master3 in the same way.</div></div>
+    <div class="warning"><b>Token safety:</b> A token normally works only once. Generate a fresh token for every node and treat tokens like passwords. Never share a real join token in notes or screenshots.</div>
+
+    <h3>4.2 Join the two workers</h3>
+    <p>Generate a fresh token for each worker on micro-master1. Run the worker join command on the worker machine:</p>
+    <pre>sudo microk8s join 172.40.20.170:25000/&lt;token&gt; --worker</pre>
+    <div class="important"><b>Important:</b> Workers do not run the control plane. Run kubectl commands from a master.</div>
+
+    <h3>4.3 Confirm high availability</h3>
+    <pre>microk8s status</pre>
+    <div class="good">Expected check: <b>high-availability: yes</b> and all three masters listed as datastore nodes.</div>
+
+    <h3>4.4 Label the node roles</h3>
+    <p>New nodes may show <code>&lt;none&gt;</code> under ROLES. Labels make the output easier to read.</p>
+    <pre>for n in micro-master1 micro-master2 micro-master3; do
+  microk8s kubectl label node $n node-role.kubernetes.io/control-plane=""
+done
+
+for n in micro-worker1 micro-worker2; do
+  microk8s kubectl label node $n node-role.kubernetes.io/worker=""
+done
+
+microk8s kubectl get nodes</pre>
+
+    <h3>4.5 Keep application pods off the masters</h3>
+    <p>Apply a NoSchedule taint to all three control-plane nodes.</p>
+    <pre>for n in micro-master1 micro-master2 micro-master3; do
+  microk8s kubectl taint nodes $n node-role.kubernetes.io/control-plane=:NoSchedule
+done
+
+microk8s kubectl describe nodes | grep -i taints</pre>
+    <div class="important"><b>Remember:</b> The masters are tainted; the worker nodes remain available for application pods.</div>
+  </section>
+
+  <section>
+    <h2>5. Deploy and publish the application</h2>
+    <h3>5.1 Create an Nginx deployment</h3>
+    <pre>microk8s kubectl create deployment ng-deploy --replicas=3 --image=nginx
+microk8s kubectl get deploy
+microk8s kubectl get pods -o wide</pre>
+    <div class="good"><b>Expected:</b> Three replicas should be Running. The NODE column should show only worker nodes.</div>
+
+    <h3>5.2 Expose it as a service</h3>
+    <pre>microk8s kubectl expose deploy ng-deploy --name=ng-service --type=LoadBalancer --port=80
+microk8s kubectl get svc</pre>
+
+    <h3>5.3 Create the Ingress YAML file</h3>
+    <p>Check the namespaces, then create <code>ng-ingress.yaml</code>.</p>
+    <pre>microk8s kubectl get ns
+sudo nano ng-ingress.yaml</pre>
+    <p>Write the following configuration in the file:</p>
+    <pre>apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ng-test
+spec:
+  ingressClassName: public
+  rules:
+  - host: ng.lab.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: ng-service
+            port:
+              number: 80</pre>
+    <p>Save the file, apply it and verify the Ingress resource:</p>
+    <pre>microk8s kubectl apply -f ng-ingress.yaml
+microk8s kubectl get ingress</pre>
+
+    <h3>5.4 Point the hostname to the workers</h3>
+    <p>On the machine from which you will browse (the SOP uses a master), add these lines to <code>/etc/hosts</code>:</p>
+    <pre>172.40.20.174 ng.lab.local
+172.40.20.175 ng.lab.local</pre>
+
+    <h3>5.5 Verify the application</h3>
+    <pre>curl -I -H "Host: ng.lab.local" http://172.40.20.174
+curl -I -H "Host: ng.lab.local" http://172.40.20.175</pre>
+    <div class="good"><b>Expected result:</b> Both requests should return <code>HTTP/1.1 200 OK</code>. Then open <code>http://ng.lab.local</code> in a browser to see the Nginx welcome page.</div>
+  </section>
+
+  <section>
+    <h2>6. High-availability test</h2>
+    <p>Dqlite needs a majority of the three datastore nodes (at least two). Therefore, the cluster should survive losing one master, but not two.</p>
+    <div class="warning"><b>Lab caution:</b> Perform shutdown testing only on the designated lab machines, with permission. Confirm the machines can be powered on again before starting.</div>
+    <div class="step"><span class="num">1</span><div>Confirm all five nodes are Ready and HA is enabled.</div></div>
+    <pre>microk8s status
+microk8s kubectl get nodes</pre>
+    <div class="step"><span class="num">2</span><div>Shut down one master from that machine.</div></div>
+    <pre>sudo shutdown now</pre>
+    <div class="step"><span class="num">3</span><div>On a remaining master, check the nodes and open the application. The stopped node should show NotReady after a short while.</div></div>
+    <pre>microk8s kubectl get nodes</pre>
+    <div class="step"><span class="num">4</span><div>For the second part of the lab test, shut down a second master.</div></div>
+    <div class="step"><span class="num">5</span><div>On the last master, check MicroK8s status and the node list.</div></div>
+    <pre>microk8s status
+microk8s kubectl get nodes</pre>
+    <div class="step"><span class="num">6</span><div>Power both machines on again, wait a few minutes and check the cluster.</div></div>
+    <table>
+      <tr><th>Situation</th><th>Observed result in SOP</th><th>Outcome</th></tr>
+      <tr><td>All masters up</td><td>HA enabled; 3 datastore nodes</td><td>Pass</td></tr>
+      <tr><td>One master down</td><td>Cluster stayed available</td><td>Pass</td></tr>
+      <tr><td>Two masters down</td><td>MicroK8s not running; API request timed out</td><td>Fails as expected — no quorum</td></tr>
+      <tr><td>Both powered on again</td><td>Running; HA back with 3 datastore nodes</td><td>Recovered</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>7. Worker-node failure test</h2>
+    <p>This test checks whether the application stays available when one worker goes down. All masters remain on.</p>
+    <div class="step"><span class="num">1</span><div>First, note which pods are running on which worker.</div></div>
+    <pre>microk8s kubectl get pods -o wide</pre>
+    <div class="step"><span class="num">2</span><div>Shut down micro-worker1, then test both worker IPs from a master.</div></div>
+    <pre>curl -I -H "Host: ng.lab.local" http://172.40.20.174
+curl -I -H "Host: ng.lab.local" http://172.40.20.175</pre>
+    <div class="step"><span class="num">3</span><div>Watch the pods while the worker is down.</div></div>
+    <pre>microk8s kubectl get pods -o wide -w</pre>
+    <h3>What the SOP observed</h3>
+    <ul>
+      <li>The application remained reachable through micro-worker2. Requests to micro-worker1 failed.</li>
+      <li>After a delay (about five minutes by default), pods on micro-worker1 changed to Terminating.</li>
+      <li>The Deployment created a replacement pod on micro-worker2. It reached Running about nine seconds after creation.</li>
+      <li>Standalone pods such as pod2, podw and trial were marked Terminating and were not recreated.</li>
+    </ul>
+    <div class="important"><b>Key learning:</b> Pods created by a Deployment can be recreated to maintain the desired replica count. Pods created on their own are not automatically recreated. Run applications through a Deployment.</div>
+  </section>
+
+  <section>
+    <h2>8. Routine cluster checks</h2>
+    <p>Run these checks regularly from a master node:</p>
+    <pre>microk8s status
+microk8s kubectl get nodes -o wide
+microk8s kubectl get pods -A
+microk8s kubectl get ingress
+df -h; free -h</pre>
+    <h3>Quick revision — important points</h3>
+    <ul class="checklist">
+      <li>Use the same MicroK8s channel on all nodes.</li>
+      <li>Run the preparation steps on all five machines.</li>
+      <li>Enable add-ons one command at a time on micro-master1.</li>
+      <li>Use a new join token for every node; keep tokens private.</li>
+      <li>Join masters without <code>--worker</code>; join workers with <code>--worker</code>.</li>
+      <li>Three datastore nodes need a majority of two for quorum.</li>
+      <li>Use labels to identify control-plane and worker nodes.</li>
+      <li>Taint masters with <code>NoSchedule</code> to keep application pods on workers.</li>
+      <li>Use a Deployment so replacement pods can be created after worker failure.</li>
+      <li>Check nodes, pods, Ingress and disk/memory during routine maintenance.</li>
+    </ul>
+    <div class="good"><b>Final result:</b> A five-node MicroK8s HA lab cluster was assembled, an Nginx application was deployed and exposed through Ingress, and master/worker failure behaviour was tested as documented in the SOP.</div>
+  </section>
+
+  <footer>
+    Handwritten-style practical notebook • Based on the supplied “SOP: MicroK8s Cluster Setup (3-Master and 2-Worker)” document
+  </footer>
+</main>
+</body>
+</html>
